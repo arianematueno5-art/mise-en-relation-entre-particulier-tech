@@ -1,0 +1,291 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────────────────────
+// ENUMS
+// ─────────────────────────────────────────────
+
+enum Role {
+  PARTICULIER
+  TECHNICIAN
+  ADMINISTRATOR
+}
+
+enum TechnicianStatus {
+  PENDING
+  VALIDATED
+  SUSPENDED
+}
+
+enum RequestStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum ApplicationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum ReportStatus {
+  PENDING
+  TREATED
+  DELETED
+}
+
+enum SupportStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+// ─────────────────────────────────────────────
+// USER
+// ─────────────────────────────────────────────
+model User {
+  id          String   @id @default(cuid())
+  email       String   @unique
+  password    String
+  firstName   String?
+  lastName    String?
+  phoneNumber String?
+  isVerified  Boolean  @default(false)
+
+  // Le rôle détermine le type d'utilisateur
+  role        Role     @default(PARTICULIER)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  activationTokens ActivationToken[]
+  particulier      Particulier?
+  technician       Technician?
+  administrator    Administrator?
+  supports         Support[]
+
+  @@map("users")
+}
+
+// ─────────────────────────────────────────────
+// ACTIVATION TOKEN
+// ─────────────────────────────────────────────
+model ActivationToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  used      Boolean  @default(false)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("activation_tokens")
+}
+
+// ─────────────────────────────────────────────
+// PARTICULIER
+// ─────────────────────────────────────────────
+model Particulier {
+  id               Int      @id @default(autoincrement())
+  registrationDate DateTime @default(now())
+
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  interventionRequests InterventionRequest[]
+  reviews              Review[]
+  reports              Report[]
+
+  @@map("particuliers")
+}
+
+// ─────────────────────────────────────────────
+// ADMINISTRATOR
+// ─────────────────────────────────────────────
+model Administrator {
+  id      Int     @id @default(autoincrement())
+  address String?
+
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("administrators")
+}
+
+// ─────────────────────────────────────────────
+// TECHNICIAN
+// ─────────────────────────────────────────────
+model Technician {
+  id               Int              @id @default(autoincrement())
+  hourlyRate       Float            @default(0)
+  availability     Boolean          @default(true)
+  address          String?
+  profilePhoto     String?
+  status           TechnicianStatus @default(PENDING)
+  idCardFront      String?
+  idCardBack       String?
+  registrationDate DateTime         @default(now())
+
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  competences          TechnicianCompetence[]
+  experiences          Experience[]
+  interventionRequests InterventionRequest[]
+  applications         Application[]
+
+  @@map("technicians")
+}
+
+// ─────────────────────────────────────────────
+// COMPETENCE
+// ─────────────────────────────────────────────
+model Competence {
+  id          Int    @id @default(autoincrement())
+  description String
+  level       String
+  category    String
+
+  technicians TechnicianCompetence[]
+
+  @@map("competences")
+}
+
+model TechnicianCompetence {
+  technicianId Int
+  competenceId Int
+
+  technician Technician @relation(fields: [technicianId], references: [id], onDelete: Cascade)
+  competence Competence @relation(fields: [competenceId], references: [id], onDelete: Cascade)
+
+  @@id([technicianId, competenceId])
+  @@map("technician_competences")
+}
+
+// ─────────────────────────────────────────────
+// EXPERIENCE
+// ─────────────────────────────────────────────
+model Experience {
+  id           Int       @id @default(autoincrement())
+  yearsCount   Int
+  description  String
+  startDate    DateTime
+  endDate      DateTime?
+
+  technicianId Int
+  technician   Technician @relation(fields: [technicianId], references: [id], onDelete: Cascade)
+
+  @@map("experiences")
+}
+
+// ─────────────────────────────────────────────
+// INTERVENTION CATEGORY
+// ─────────────────────────────────────────────
+model InterventionCategory {
+  id          Int    @id @default(autoincrement())
+  description String
+
+  interventionRequests InterventionRequest[]
+
+  @@map("intervention_categories")
+}
+
+// ─────────────────────────────────────────────
+// INTERVENTION REQUEST
+// ─────────────────────────────────────────────
+model InterventionRequest {
+  id          Int           @id @default(autoincrement())
+  status      RequestStatus @default(PENDING)
+  date        DateTime      @default(now())
+  description String
+
+  particulierId Int
+  particulier   Particulier @relation(fields: [particulierId], references: [id], onDelete: Cascade)
+
+  technicianId Int?
+  technician   Technician? @relation(fields: [technicianId], references: [id])
+
+  categoryId Int
+  category   InterventionCategory @relation(fields: [categoryId], references: [id])
+
+  applications Application[]
+  reports      Report[]
+
+  @@map("intervention_requests")
+}
+
+// ─────────────────────────────────────────────
+// APPLICATION
+// ─────────────────────────────────────────────
+model Application {
+  id     Int               @id @default(autoincrement())
+  date   DateTime          @default(now())
+  status ApplicationStatus @default(PENDING)
+
+  technicianId Int
+  technician   Technician @relation(fields: [technicianId], references: [id], onDelete: Cascade)
+
+  interventionRequestId Int
+  interventionRequest   InterventionRequest @relation(fields: [interventionRequestId], references: [id], onDelete: Cascade)
+
+  @@map("applications")
+}
+
+// ─────────────────────────────────────────────
+// REVIEW
+// ─────────────────────────────────────────────
+model Review {
+  id      Int      @id @default(autoincrement())
+  rating  Int
+  comment String?
+  date    DateTime @default(now())
+
+  particulierId Int
+  particulier   Particulier @relation(fields: [particulierId], references: [id], onDelete: Cascade)
+
+  @@map("reviews")
+}
+
+// ─────────────────────────────────────────────
+// REPORT
+// ─────────────────────────────────────────────
+model Report {
+  id          Int          @id @default(autoincrement())
+  reason      String
+  description String
+  status      ReportStatus @default(PENDING)
+  attribute   String?
+
+  particulierId Int
+  particulier   Particulier @relation(fields: [particulierId], references: [id], onDelete: Cascade)
+
+  interventionRequestId Int
+  interventionRequest   InterventionRequest @relation(fields: [interventionRequestId], references: [id], onDelete: Cascade)
+
+  @@map("reports")
+}
+
+// ─────────────────────────────────────────────
+// SUPPORT TICKET
+// ─────────────────────────────────────────────
+model Support {
+  id           Int           @id @default(autoincrement())
+  message      String
+  status       SupportStatus @default(OPEN)
+  creationDate DateTime      @default(now())
+  replyDate    DateTime?
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("supports")
+}

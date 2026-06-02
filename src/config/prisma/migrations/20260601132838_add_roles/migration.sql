@@ -1,0 +1,9 @@
+-- CreateEnum
+CREATE TYPE "Role" AS ENUM ('PARTICULIER', 'TECHNICIAN', 'ADMINISTRATOR');
+
+-- AlterTable
+ALTER TABLE "technicians" ALTER COLUMN "hourlyRate" SET DEFAULT 0,
+ALTER COLUMN "address" DROP NOT NULL;
+
+-- AlterTable
+ALTER TABLE "users" ADD COLUMN     "role" "Role" NOT NULL DEFAULT 'PARTICULIER';

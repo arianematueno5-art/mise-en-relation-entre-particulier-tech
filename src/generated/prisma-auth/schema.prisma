@@ -1,0 +1,234 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../generated/prisma-auth"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id String @id @default(cuid())
+
+  email    String @unique
+  password String
+
+  firstName String?
+  lastName  String?
+
+  isVerified Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  activationTokens ActivationToken[]
+}
+
+model ActivationToken {
+  id String @id @default(cuid())
+
+  token String @unique
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  used Boolean @default(false)
+
+  expiresAt DateTime
+
+  createdAt DateTime @default(now())
+}
+
+enum Role {
+  PARTICULIER
+  TECHNICIEN
+  ADMINISTRATEUR
+}
+
+enum StatutDemande {
+  EN_ATTENTE
+  ACCEPTEE
+  EN_COURS
+  TERMINEE
+  ANNULEE
+}
+
+enum StatutCandidature {
+  EN_ATTENTE
+  ACCEPTEE
+  REFUSEE
+}
+
+enum StatutSignalement {
+  EN_ATTENTE
+  TRAITE
+  REJETE
+}
+
+enum StatutSupport {
+  OUVERT
+  EN_COURS
+  FERME
+}
+
+model Utilisateur {
+  id         String  @id @default(uuid())
+  nom        String
+  email      String  @unique
+  motDePasse String
+  numTel     String?
+  role       Role
+
+  particulier    Particulier?
+  technicien     Technicien?
+  administrateur Administrateur?
+  supports       Support[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Particulier {
+  id String @id @default(uuid())
+
+  utilisateurId String      @unique
+  utilisateur   Utilisateur @relation(fields: [utilisateurId], references: [id])
+
+  demandes     DemandeIntervention[]
+  avis         Avis[]
+  signalements Signalement[]
+}
+
+model Technicien {
+  id String @id @default(uuid())
+
+  tarifHoraire  Float?
+  disponibilite Boolean @default(true)
+  adresse       String?
+  photoProfil   String?
+  statutTech    String?
+
+  cniRecto String?
+  cniVerso String?
+
+  dateInscription DateTime @default(now())
+
+  utilisateurId String      @unique
+  utilisateur   Utilisateur @relation(fields: [utilisateurId], references: [id])
+
+  candidatures     Candidature[]
+  competences      Competence[]
+  experiences      Experience[]
+  demandesTraitees DemandeIntervention[]
+
+  createdAt DateTime @default(now())
+}
+
+model Competence {
+  id          String @id @default(uuid())
+  description String
+  niveau      String
+  categorie   String
+
+  techniciens Technicien[]
+}
+
+model Experience {
+  id           String    @id @default(uuid())
+  nombreAnnees Int
+  description  String
+  periodeDebut DateTime
+  periodeFin   DateTime?
+
+  technicienId String
+  technicien   Technicien @relation(fields: [technicienId], references: [id])
+}
+
+model CategorieIntervention {
+  id          String @id @default(uuid())
+  description String
+
+  demandes DemandeIntervention[]
+}
+
+model DemandeIntervention {
+  id String @id @default(uuid())
+
+  description String
+  date        DateTime      @default(now())
+  statut      StatutDemande
+
+  particulierId String
+  particulier   Particulier @relation(fields: [particulierId], references: [id])
+
+  technicienId String?
+  technicien   Technicien? @relation(fields: [technicienId], references: [id])
+
+  categorieId String
+  categorie   CategorieIntervention @relation(fields: [categorieId], references: [id])
+
+  candidatures Candidature[]
+  signalements Signalement[]
+
+  createdAt DateTime @default(now())
+}
+
+model Candidature {
+  id String @id @default(uuid())
+
+  dateC  DateTime          @default(now())
+  statut StatutCandidature
+
+  demandeId String
+  demande   DemandeIntervention @relation(fields: [demandeId], references: [id])
+
+  technicienId String
+  technicien   Technicien @relation(fields: [technicienId], references: [id])
+}
+
+model Avis {
+  id String @id @default(uuid())
+
+  note        Int
+  commentaire String
+  date        DateTime @default(now())
+
+  particulierId String
+  particulier   Particulier @relation(fields: [particulierId], references: [id])
+}
+
+model Signalement {
+  id String @id @default(uuid())
+
+  motif       String
+  description String
+  statut      StatutSignalement
+
+  particulierId String
+  particulier   Particulier @relation(fields: [particulierId], references: [id])
+
+  demandeId String
+  demande   DemandeIntervention @relation(fields: [demandeId], references: [id])
+
+  createdAt DateTime @default(now())
+}
+
+model Support {
+  id String @id @default(uuid())
+
+  message      String
+  statut       StatutSupport
+  dateCreation DateTime      @default(now())
+  dateReponse  DateTime?
+
+  utilisateurId String
+  utilisateur   Utilisateur @relation(fields: [utilisateurId], references: [id])
+}
+
+model Administrateur {
+  id          String  @id @default(uuid())
+  coordonnees String?
+
+  utilisateurId String      @unique
+  utilisateur   Utilisateur @relation(fields: [utilisateurId], references: [id])
+}
